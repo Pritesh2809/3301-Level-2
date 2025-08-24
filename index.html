@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Level 2 – Aptitude & Reasoning Test</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <style>
+    :root{
+      --brand:#0b3b8c; --brand-2:#0d4fb6; --bg:#ffffff; --card:#f7f8fa; --ink:#222; --muted:#6b7280;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;
+      background:var(--bg); color:var(--ink); user-select:none; /* block selection/copy */
+    }
+    header{
+      background:var(--brand); color:#fff; padding:14px 20px; display:flex; align-items:center; justify-content:space-between;
+    }
+    header .meta{font-size:14px; opacity:.9}
+    .wrap{max-width:1000px; margin:0 auto; padding:24px}
+    .card{
+      background:var(--card); border:1px solid #e5e7eb; border-radius:8px; padding:22px;
+    }
+    h1{font-size:20px; margin:0}
+    h2{font-size:18px; margin:0 0 14px}
+    .start{display:grid; gap:8px; justify-items:start}
+    .btn{
+      background:var(--brand); color:#fff; border:0; padding:10px 18px; border-radius:6px; cursor:pointer; font-weight:600;
+    }
+    .btn.secondary{background:#111827}
+    .btn:disabled{opacity:.6; cursor:not-allowed}
+    .qbox{display:none}
+    .qbox.active{display:block}
+    .q-title{font-weight:600; margin:0 0 10px}
+    .option{display:block; margin:8px 0; padding:8px 10px; background:#fff; border:1px solid #e5e7eb; border-radius:6px}
+    .nav{display:flex; justify-content:space-between; gap:10px; margin-top:16px}
+    .pillnav{display:flex; gap:6px; flex-wrap:wrap; margin:18px 0}
+    .pill{padding:6px 10px; border:1px solid #d1d5db; border-radius:999px; font-size:13px; background:#fff}
+    .pill.current{background:var(--brand); color:#fff; border-color:var(--brand)}
+    .pill.done{background:#059669; color:#fff; border-color:#059669}
+    .statusbar{display:flex; gap:16px; color:var(--muted); font-size:13px}
+    /* candidate cam bottom-right */
+    #studentCam{
+      position:fixed; right:12px; bottom:12px; width:220px; height:165px; background:#000;
+      border:2px solid var(--brand-2); border-radius:10px; z-index:9999; object-fit:cover; display:none;
+    }
+    /* overlay for termination or completion */
+    .overlay{
+      position:fixed; inset:0; background:rgba(0,0,0,.65); color:#fff; display:none; z-index:10000;
+      align-items:center; justify-content:center; text-align:center; padding:24px;
+    }
+    .overlay .box{background:#111827; border:1px solid #374151; padding:26px; border-radius:10px; max-width:650px}
+    .muted{color:#cbd5e1}
+    #result,#badgeWrap{display:none}
+    /* stop drag saving image etc */
+    img,canvas{pointer-events:none}
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Level 2: Aptitude & Reasoning</h1>
+    <div class="meta">Answer all 10 questions correctly to proceed</div>
+  </div>
+  <div class="statusbar">
+    <div id="time">Time: <span id="timer">00:00</span></div>
+    <div>Attempt: <span id="idx">1</span>/10</div>
+  </div>
+</header>
+
+<video id="studentCam" autoplay muted playsinline></video>
+
+<div class="wrap">
+  <!-- Start Screen -->
+  <div id="start" class="card start">
+    <h2>Welcome Candidate</h2>
+    <p class="muted">This test runs in secure mode. Your camera must stay on, tab/window switching ends the test, and copy/inspect are disabled.</p>
+    <button class="btn" id="btnStart">Take Test</button>
+  </div>
+
+  <!-- Quiz -->
+  <form id="quiz" class="card" style="display:none"></form>
+
+  <!-- Result -->
+  <div id="result" class="card">
+    <h2>✅ Clue Unlocked</h2>
+    <p><b>vinvelinayagaa.edckprcas.co.in</b></p>
+  </div>
+
+  <!-- Badge -->
+  <div id="badgeWrap" class="card">
+    <h2>🎉 Level 2 Completed</h2>
+    <p>Download your badge and share it on your story tagging <b>@edckprcas</b> to verify your progress.</p>
+    <canvas id="badgeCanvas" width="800" height="450" style="background:#fff;border:1px solid #e5e7eb;border-radius:8px"></canvas><br/>
+    <a id="dlBadge" class="btn secondary" download="Level2_Completed_3301.png">Download Badge</a>
+  </div>
+</div>
+
+<!-- Termination / Warning Overlay -->
+<div id="overlay" class="overlay"><div class="box">
+  <h2 id="ovTitle">Test Ended</h2>
+  <p id="ovMsg" class="muted">A rule was violated. This attempt has been terminated.</p>
+</div></div>
+
+<!-- Face API (CDN). Tries CDN weights, falls back to /models/ -->
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js" defer></script>
+<script>
+  /* -------------------- DATA: 10 sets × 10 questions -------------------- */
+  const SETS = [
+    // Set 1
+    [
+      {q:"If 5x = 20, x = ?", o:["2","4","5","20"], a:"4"},
+      {q:"Prime number:", o:["21","29","35","39"], a:"29"},
+      {q:"Odd one out: 2,4,6,9,10", o:["2","4","6","9"], a:"9"},
+      {q:"Average of 8, 12, 20:", o:["10","12","13.33","14"], a:"13.33"},
+      {q:"25% of 200 =", o:["25","40","50","100"], a:"50"},
+      {q:"Mirror time of 3:15", o:["8:45","9:45","10:45","12:45"], a:"8:45"},
+      {q:"Next: 2,6,12,20, ?", o:["28","30","32","34"], a:"30"},
+      {q:"Speed=60km/h, time=2h → distance?", o:["60","90","100","120"], a:"120"},
+      {q:"If A>B and B>C, then", o:["A<C","A=C","A>C","C>A"], a:"A>C"},
+      {q:"Opposite of 'ancient'", o:["History","Modern","Old","Past"], a:"Modern"},
+    ],
+    // Set 2
+    [
+      {q:"Simplify: 36/6 × 3 =", o:["6","12","18","24"], a:"18"},
+      {q:"HCF of (12, 18):", o:["2","3","6","9"], a:"6"},
+      {q:"Which is a perfect square?", o:["18","25","27","33"], a:"25"},
+      {q:"Mean of 5,10,15:", o:["5","10","15","20"], a:"10"},
+      {q:"40% of 250:", o:["80","90","100","110"], a:"100"},
+      {q:"Clock: 2:00 mirror =", o:["10:00","9:00","8:00","4:00"], a:"10:00"},
+      {q:"Series: 1,1,2,3,5,8, ?", o:["11","12","13","14"], a:"13"},
+      {q:"If a:b=2:3 and b=21 → a?", o:["7","12","14","18"], a:"14"},
+      {q:"Triangle angles sum =", o:["90°","120°","180°","360°"], a:"180°"},
+      {q:"Synonym of 'rapid'", o:["slow","quick","late","static"], a:"quick"},
+    ],
+    // Set 3
+    [
+      {q:"Simple interest on ₹1000 at 10% for 2y:", o:["₹100","₹150","₹200","₹250"], a:"₹200"},
+      {q:"LCM of 4,6:", o:["6","8","10","12"], a:"12"},
+      {q:"Prime:", o:["51","57","61","63"], a:"61"},
+      {q:"Median of [3,7,9,11,13]:", o:["7","9","11","13"], a:"9"},
+      {q:"75% of 80:", o:["40","50","60","70"], a:"60"},
+      {q:"Mirror of 7:20:", o:["4:40","5:40","6:40","8:40"], a:"4:40"},
+      {q:"Next: 3,9,27, ?", o:["54","72","81","93"], a:"81"},
+      {q:"If P=2Q and Q=5 → P?", o:["5","7","10","12"], a:"10"},
+      {q:"Square of 13:", o:["143","156","169","196"], a:"169"},
+      {q:"Antonym of 'expand':", o:["extend","enlarge","inflate","shrink"], a:"shrink"},
+    ],
+    // Set 4
+    [
+      {q:"If 9y=81 → y=?", o:["7","8","9","10"], a:"9"},
+      {q:"Which is even?", o:["11","13","17","22"], a:"22"},
+      {q:"Odd one: Monday, April, Friday, Sunday", o:["Monday","April","Friday","Sunday"], a:"April"},
+      {q:"Mean of 2,4,8,10:", o:["5","6","8","12"], a:"6"},
+      {q:"12.5% of 160:", o:["10","15","20","30"], a:"20"},
+      {q:"Mirror of 11:30:", o:["12:30","1:30","0:30","6:30"], a:"12:30"},
+      {q:"Next: 5,8,13,21, ?", o:["29","31","34","35"], a:"34"},
+      {q:"If profit% = 20 on ₹200 cost → profit:", o:["₹20","₹30","₹40","₹50"], a:"₹40"},
+      {q:"Right triangle property:", o:["a²+b²=c²","a+b=c","a=b=c","angles=90+60+60"], a:"a²+b²=c²"},
+      {q:"'Opaque' means:", o:["transparent","not transparent","shiny","rough"], a:"not transparent"},
+    ],
+    // Set 5
+    [
+      {q:"(18 ÷ 3) + 7 =", o:["11","12","13","14"], a:"13"},
+      {q:"GCD(16,24):", o:["2","4","8","16"], a:"8"},
+      {q:"Prime:", o:["41","45","49","51"], a:"41"},
+      {q:"Median of [2,4,6,8]:", o:["4","5","6","7"], a:"5"},
+      {q:"30% of 90:", o:["18","21","24","27"], a:"27"},
+      {q:"Mirror of 4:50:", o:["7:10","8:10","9:10","6:10"], a:"7:10"},
+      {q:"Next: 10,9,7,4, ?", o:["1","0","-1","2"], a:"0"},
+      {q:"If SP=₹120, CP=₹100 → profit%:", o:["10%","15%","20%","25%"], a:"20%"},
+      {q:"Perimeter of square side 6:", o:["12","18","20","24"], a:"24"},
+      {q:"Antonym of 'scarce':", o:["rare","few","plentiful","little"], a:"plentiful"},
+    ],
+    // Set 6
+    [
+      {q:"If x=3, 2x²+1 =", o:["13","17","19","21"], a:"19"},
+      {q:"Which fraction = 0.5 ?", o:["1/4","2/3","1/2","3/5"], a:"1/2"},
+      {q:"Odd one: 14, 21, 28, 36, 42", o:["14","21","28","36"], a:"36"},
+      {q:"Average of 6, 10, 14, 20:", o:["10","12.5","13","15"], a:"12.5"},
+      {q:"10% of 350:", o:["25","30","35","45"], a:"35"},
+      {q:"Mirror of 12:05:", o:["12:55","1:55","11:55","0:55"], a:"11:55"},
+      {q:"Next: 1,4,9,16, ?", o:["20","24","25","36"], a:"25"},
+      {q:"If A=60% of B and B=100 → A?", o:["40","50","60","70"], a:"60"},
+      {q:"Area of rectangle 5×8:", o:["10","13","30","40"], a:"40"},
+      {q:"Synonym of 'brief':", o:["short","wide","tall","long"], a:"short"},
+    ],
+    // Set 7
+    [
+      {q:"(7×6) − 5 =", o:["31","36","37","42"], a:"37"},
+      {q:"LCM(5,7):", o:["12","20","35","45"], a:"35"},
+      {q:"Prime:", o:["33","37","39","45"], a:"37"},
+      {q:"Median of [1,3,9]:", o:["1","3","9","5"], a:"3"},
+      {q:"80% of 50:", o:["30","35","40","45"], a:"40"},
+      {q:"Mirror of 9:40:", o:["2:20","3:20","4:20","5:20"], a:"2:20"},
+      {q:"Next: 100, 90, 81, 73, ?", o:["66","65","64","63"], a:"66"},
+      {q:"If discount=10% on ₹500 → SP:", o:["₹400","₹450","₹470","₹480"], a:"₹450"},
+      {q:"Cube of 3:", o:["6","9","27","81"], a:"27"},
+      {q:"Antonym of 'accept':", o:["refuse","admit","receive","allow"], a:"refuse"},
+    ],
+    // Set 8
+    [
+      {q:"If y=5, 3y+7 =", o:["15","20","22","27"], a:"22"},
+      {q:"Which is irrational?", o:["√2","1/3","0.75","π/3 (approx)"], a:"√2"},
+      {q:"Odd one: red, blue, square, green", o:["red","blue","square","green"], a:"square"},
+      {q:"Mean of 9, 9, 12, 18:", o:["9","12","14","16"], a:"12"},
+      {q:"15% of 240:", o:["24","30","36","40"], a:"36"},
+      {q:"Mirror of 1:25:", o:["10:35","11:35","12:35","0:35"], a:"10:35"},
+      {q:"Next: 2,3,5,8,12, ?", o:["15","16","17","18"], a:"17"},
+      {q:"If work W in 10d by 4 men → same W by 2 men:", o:["5d","10d","15d","20d"], a:"20d"},
+      {q:"Perimeter of triangle 3,4,5:", o:["11","12","13","14"], a:"12"},
+      {q:"Synonym of 'verify':", o:["confirm","deny","ignore","guess"], a:"confirm"},
+    ],
+    // Set 9
+    [
+      {q:"(50 ÷ 5) + 8 =", o:["15","18","20","25"], a:"18"},
+      {q:"HCF(27,36):", o:["3","6","9","12"], a:"9"},
+      {q:"Prime:", o:["71","77","85","87"], a:"71"},
+      {q:"Median of [2,5,9,12,20]:", o:["5","9","12","20"], a:"9"},
+      {q:"60% of 90:", o:["36","45","54","60"], a:"54"},
+      {q:"Mirror of 6:10:", o:["5:50","6:50","7:50","8:50"], a:"5:50"},
+      {q:"Next: 7,10,16,25, ?", o:["31","35","41","50"], a:"41"},
+      {q:"If CP=₹240 and loss=20% → SP:", o:["₹180","₹192","₹200","₹216"], a:"₹192"},
+      {q:"Square root of 144:", o:["10","11","12","13"], a:"12"},
+      {q:"Antonym of 'visible':", o:["apparent","clear","invisible","bright"], a:"invisible"},
+    ],
+    // Set 10
+    [
+      {q:"If z=4, z²+2z =", o:["12","16","20","24"], a:"24"},
+      {q:"Which fraction = 0.25?", o:["1/3","1/4","2/5","3/8"], a:"1/4"},
+      {q:"Odd one: 5, 10, 15, 26, 30", o:["5","10","26","30"], a:"26"},
+      {q:"Avg of 12, 14, 16, 18:", o:["14","15","16","17"], a:"15"},
+      {q:"20% of 350:", o:["50","60","70","80"], a:"70"},
+      {q:"Mirror of 10:10:", o:["1:50","2:50","3:50","4:50"], a:"1:50"},
+      {q:"Next: 4, 11, 25, 46, ?", o:["64","74","94","121"], a:"74"},
+      {q:"If a:b=3:4 and a=21 → b?", o:["24","26","28","32"], a:"28"},
+      {q:"Area of circle r=7 (π=22/7):", o:["132","144","154","176"], a:"154"},
+      {q:"Synonym of 'precise':", o:["exact","vague","broad","rough"], a:"exact"},
+    ],
+  ];
+
+  /* -------------------- STATE -------------------- */
+  let pickedSet = null;
+  let startTs = null;
+  let checksOffCount = 0;   // consecutive face check violations
+  let camStream = null;
+  let timerId = null;
+
+  /* -------------------- DOM HELPERS -------------------- */
+  const $ = s => document.querySelector(s);
+  function fmtTime(ms){
+    const t = Math.floor(ms/1000), m = String(Math.floor(t/60)).padStart(2,'0'), s = String(t%60).padStart(2,'0');
+    return `${m}:${s}`;
+  }
+
+  /* -------------------- BUILD QUIZ -------------------- */
+  function buildQuiz(){
+    const form = $("#quiz");
+    form.innerHTML = "";
+    // Pills
+    const pills = document.createElement("div");
+    pills.className = "pillnav";
+    for(let i=0;i<10;i++){
+      const p = document.createElement("button");
+      p.type="button"; p.className="pill"; p.id=`pill${i}`; p.textContent=i+1;
+      p.onclick = () => gotoQ(i);
+      pills.appendChild(p);
+    }
+    form.appendChild(pills);
+
+    // Questions
+    pickedSet.forEach((item, i)=>{
+      const box = document.createElement("div");
+      box.className="qbox"+(i===0?" active":""); box.id=`q${i}`;
+      box.innerHTML = `
+      <div class="q-title">Question ${i+1}</div>
+      <div class="muted" style="margin-bottom:10px">${item.q}</div>
+      <div class="opts">
+        ${item.o.map(opt=>`
+          <label class="option">
+            <input type="radio" name="n${i}" value="${opt}"> ${opt}
+          </label>
+        `).join("")}
+      </div>
+      <div class="nav">
+        ${i?`<button type="button" class="btn secondary" onclick="prevQ(${i})">Previous</button>`:"<span></span>"}
+        ${i<9?`<button type="button" class="btn" onclick="nextQ(${i})">Save & Next</button>`
+              :`<button type="button" class="btn" style="background:#059669" onclick="submitQuiz()">Submit</button>`}
+      </div>
+    `;
+      form.appendChild(box);
+    });
+
+    form.style.display="block";
+    updatePills(0);
+  }
+
+  function updatePills(curr){
+    for(let i=0;i<10;i++){
+      const pill = $(`#pill${i}`);
+      pill.classList.remove("current","done");
+      if(i===curr) pill.classList.add("current");
+      const checked = document.querySelector(`input[name="n${i}"]:checked`);
+      if(checked) pill.classList.add("done");
+    }
+    $("#idx").textContent = (curr+1);
+  }
+  function gotoQ(i){
+    document.querySelectorAll(".qbox").forEach(x=>x.classList.remove("active"));
+    $(`#q${i}`).classList.add("active");
+    updatePills(i);
+  }
+  function nextQ(i){
+    const chosen = document.querySelector(`input[name="n${i}"]:checked`);
+    if(!chosen){ alert("Please select an option before continuing."); return; }
+    gotoQ(i+1);
+  }
+  function prevQ(i){ gotoQ(i-1); }
+
+  /* -------------------- START / TIMER -------------------- */
+  async function startTest(){
+    // choose random set each refresh
+    pickedSet = SETS[Math.floor(Math.random()*SETS.length)];
+    $("#start").style.display="none";
+    buildQuiz();
+    startTimer();
+    await startCamera();
+    await initFaceApi();
+    $("#studentCam").style.display="block";
+    enterFullscreen();
+    secureGuards();
+  }
+  function startTimer(){
+    startTs = Date.now();
+    timerId = setInterval(()=> $("#timer").textContent=fmtTime(Date.now()-startTs), 1000);
+  }
+
+  /* -------------------- SUBMIT / CHECK -------------------- */
+  function submitQuiz(){
+    let allCorrect = true;
+    for(let i=0;i<10;i++){
+      const sel = document.querySelector(`input[name="n${i}"]:checked`);
+      if(!sel || sel.value !== pickedSet[i].a) { allCorrect = false; }
+    }
+    if(allCorrect){
+      $("#result").style.display="block";
+      makeBadge(); $("#badgeWrap").style.display="block";
+      stopGuards(true);
+    }else{
+      alert("Some answers are incorrect. Review and try again.");
+    }
+  }
+
+  /* -------------------- SECURE MODE / GUARDS -------------------- */
+  function enterFullscreen(){
+    const el = document.documentElement;
+    (el.requestFullscreen||el.webkitRequestFullscreen||el.mozRequestFullScreen||el.msRequestFullscreen).call(el);
+  }
+  function exitFullscreen(){
+    (document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen||document.msExitFullscreen)?.call(document);
+  }
+  function endTest(reason="Rule violation"){
+    stopGuards(false);
+    $("#overlay").style.display="flex";
+    $("#ovTitle").textContent = "Test Ended";
+    $("#ovMsg").textContent = reason + ". This attempt has been terminated.";
+  }
+  function secureGuards(){
+    // Right-click / selection already blocked via CSS
+    document.addEventListener('contextmenu', e=>e.preventDefault());
+    document.addEventListener('copy', e=>e.preventDefault());
+    document.addEventListener('cut', e=>e.preventDefault());
+    document.addEventListener('paste', e=>e.preventDefault());
+    document.onkeydown = (e)=>{
+      if(
+              e.keyCode===123 || // F12
+              (e.ctrlKey && (e.keyCode===83 || e.keyCode===85 || e.keyCode===80 || e.keyCode===67)) || // Ctrl+S/U/P/C
+              (e.ctrlKey && e.shiftKey && (e.keyCode===73 || e.keyCode===74)) // Ctrl+Shift+I/J
+      ){ e.preventDefault(); return false; }
+    };
+    // Tab/window switching
+    window.addEventListener('blur', ()=> endTest("Window/tab switch detected"));
+    document.addEventListener('visibilitychange', ()=> { if(document.hidden) endTest("Tab switch detected"); });
+    // Fullscreen exit
+    ["fullscreenchange","webkitfullscreenchange","mozfullscreenchange","MSFullscreenChange"].forEach(evt=>{
+      document.addEventListener(evt, ()=>{
+        const fs = document.fullscreenElement||document.webkitFullscreenElement||document.mozFullScreenElement||document.msFullscreenElement;
+        if(!fs) endTest("Exited fullscreen");
+      });
+    });
+  }
+  function stopGuards(completed){
+    clearInterval(timerId);
+    window.onblur = null;
+    document.onkeydown = null;
+    document.oncopy = document.oncut = document.onpaste = null;
+    // keep overlay if violation; on completion leave page usable
+    if(completed){ exitFullscreen(); }
+    stopCamera();
+  }
+
+  /* -------------------- CAMERA + FACE CHECKS -------------------- */
+  async function startCamera(){
+    try{
+      camStream = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+      $("#studentCam").srcObject = camStream;
+    }catch(e){
+      alert("Camera access is required to continue the test.");
+      endTest("Camera not granted");
+      throw e;
+    }
+  }
+  function stopCamera(){
+    camStream?.getTracks()?.forEach(t=>t.stop());
+  }
+  async function initFaceApi(){
+    // try CDN weights, fallback to /models/
+    const CDN = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights";
+    try{
+      await faceapi.nets.tinyFaceDetector.loadFromUri(CDN);
+    }catch{
+      await faceapi.nets.tinyFaceDetector.loadFromUri("/models");
+    }
+    monitorFaces();
+  }
+  function monitorFaces(){
+    const video = $("#studentCam");
+    const opts = new faceapi.TinyFaceDetectorOptions({inputSize:256, scoreThreshold:0.5});
+    const check = async ()=>{
+      if(video.readyState<2) return;
+      try{
+        const dets = await faceapi.detectAllFaces(video, opts);
+        // Rule: exactly one face visible. If 0 or >1 for 3 consecutive checks, end test.
+        const ok = dets.length===1;
+        if(!ok) checksOffCount++; else checksOffCount=0;
+        if(checksOffCount>=3){ endTest(dets.length===0?"Face not visible":"Multiple faces detected"); }
+      }catch(e){ /* ignore transient errors */ }
+    };
+    setInterval(check, 2500);
+  }
+
+  /* -------------------- BADGE (Canvas generated) -------------------- */
+  function makeBadge(){
+    const c = $("#badgeCanvas"), g = c.getContext("2d");
+    g.clearRect(0,0,c.width,c.height);
+    // background
+    g.fillStyle="#0b3b8c"; g.fillRect(0,0,c.width,120);
+    g.fillStyle="#ffffff"; g.fillRect(0,120,c.width,c.height-120);
+    // title
+    g.fillStyle="#ffffff"; g.font="700 36px system-ui"; g.fillText("LEVEL 2 COMPLETED", 26, 78);
+    // body
+    g.fillStyle="#111827"; g.font="700 42px system-ui"; g.fillText("3301² CONTEST", 26, 200);
+    g.font="20px system-ui"; g.fillText("Verified by EDCKPRCAS", 26, 240);
+    g.font="18px system-ui"; g.fillText("Share this on your story and tag @edckprcas to verify your progress.", 26, 280);
+    // clue
+    g.font="18px system-ui"; g.fillText("Unlocked Clue:", 26, 330);
+    g.font="700 22px system-ui"; g.fillText("vinvelinayagaa.edckprcas.co.in", 26, 360);
+    // mini ribbon
+    g.fillStyle="#0d4fb6"; g.fillRect(600,30,170,40);
+    g.fillStyle="#fff"; g.font="700 20px system-ui"; g.fillText("LEVEL 2 BADGE", 610,58);
+    // download
+    const url = c.toDataURL("image/png");
+    $("#dlBadge").href = url;
+  }
+
+  /* -------------------- HOOKS -------------------- */
+  $("#btnStart").addEventListener("click", startTest);
+</script>
+</body>
+</html>
